@@ -1,0 +1,499 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Payout Management System Dashboard</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>User Payout Management</h1>
+        <p style="color: var(--text-muted); font-size: 0.9rem; margin-top: 0.25rem;">
+          Low-Level Design (LLD) Live Demonstration Dashboard (Supabase/PostgreSQL Mode)
+        </p>
+      </div>
+      <div>
+        <label style="color: var(--text-muted); font-size: 0.85rem; font-weight: 600; margin-right: 0.5rem;">Simulated User:</label>
+        <select id="userSelector" class="form-control" style="display: inline-block; width: auto; padding: 0.4rem 1.5rem 0.4rem 0.75rem;" onchange="changeUser(this.value)">
+          <option value="john_doe">john_doe (John Doe)</option>
+          <option value="jane_smith">jane_smith (Jane Smith)</option>
+          <option value="bob_marley">bob_marley (Bob Marley)</option>
+        </select>
+      </div>
+    </header>
+
+    <!-- Main Grid -->
+    <div class="dashboard-grid">
+      
+      <!-- Left Column: Wallet & Actions -->
+      <div style="display: flex; flex-direction: column; gap: 1.5rem;">
+        
+        <!-- Wallet Card -->
+        <div class="card wallet-card">
+          <div class="balance-label">Withdrawable Balance</div>
+          <div class="balance-amount" id="balanceDisplay">₹0.00</div>
+          <div style="display: flex; flex-direction: column; gap: 0.25rem; font-size: 0.8rem; color: var(--text-muted);">
+            <div><strong>Affiliate User:</strong> <span id="userNameDisplay">John Doe</span> (<span id="userIdDisplay">john_doe</span>)</div>
+            <div><strong>Last Withdrawal:</strong> <span id="lastWithdrawalDisplay">Never</span></div>
+          </div>
+        </div>
+
+        <!-- Initiate Withdrawal Form -->
+        <div class="card">
+          <h2>
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 1v22M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+            Request Payout Withdrawal
+          </h2>
+          <form id="withdrawalForm" onsubmit="handleWithdrawal(event)">
+            <div class="form-group">
+              <label for="withdrawAmount">Amount (₹)</label>
+              <input type="number" id="withdrawAmount" class="form-control" placeholder="Enter amount to withdraw" step="0.01" min="0.01" required>
+            </div>
+            <button type="submit" class="btn btn-primary" style="width: 100%;">
+              Submit Withdrawal Request
+            </button>
+          </form>
+          <p style="font-size: 0.75rem; color: var(--text-muted); margin-top: 0.75rem; text-align: center;">
+            ⚠️ Enforces a maximum of 1 withdrawal every 24 hours.
+          </p>
+        </div>
+
+        <!-- Ingest Sale Form -->
+        <div class="card">
+          <h2>
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="2" ry="2"/><line x1="12" y1="4" x2="12" y2="20"/><line x1="2" y1="12" x2="22" y2="12"/></svg>
+            Add New Sale (Ingest)
+          </h2>
+          <form id="saleForm" onsubmit="handleIngestSale(event)">
+            <div class="form-group">
+              <label for="saleBrand">Brand</label>
+              <select id="saleBrand" class="form-control">
+                <option value="brand_1">brand_1</option>
+                <option value="brand_2">brand_2</option>
+                <option value="brand_3">brand_3</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="saleEarning">Earning Amount (₹)</label>
+              <input type="number" id="saleEarning" class="form-control" value="40" step="0.01" min="0.01" required>
+            </div>
+            <button type="submit" class="btn btn-secondary" style="width: 100%;">
+              Ingest Sale
+            </button>
+          </form>
+        </div>
+
+        <!-- Advance Payout Trigger -->
+        <div class="card" style="border-color: rgba(139, 92, 246, 0.4);">
+          <h2>
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l-7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>
+            System Jobs
+          </h2>
+          <p style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 1rem;">
+            Run the Advance Payout Job to process all pending sales and distribute 10% advance earnings to users' withdrawable balances.
+          </p>
+          <button onclick="triggerAdvancePayoutJob()" class="btn btn-primary" style="width: 100%; background: linear-gradient(135deg, #8b5cf6, #6366f1);">
+            ⚡ Run Advance Payout Job
+          </button>
+        </div>
+
+      </div>
+
+      <!-- Right Column: Database tables -->
+      <div style="display: flex; flex-direction: column; gap: 1.5rem;">
+        
+        <!-- Sales Database Table -->
+        <div class="card">
+          <div class="flex-between">
+            <h2>Sales Records</h2>
+            <button onclick="fetchSales()" class="btn btn-secondary btn-sm">Refresh</button>
+          </div>
+          <div class="table-container">
+            <table>
+              <thead>
+                <tr>
+                  <th>Sale ID</th>
+                  <th>User ID</th>
+                  <th>Brand</th>
+                  <th>Earning</th>
+                  <th>Advance Paid</th>
+                  <th>Status</th>
+                  <th>Reconciled</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="salesTableBody">
+                <tr><td colspan="8" style="text-align: center; color: var(--text-muted);">Loading sales...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Payouts/Withdrawal Requests Table -->
+        <div class="card">
+          <div class="flex-between">
+            <h2>Withdrawals / Payouts</h2>
+            <button onclick="fetchPayouts()" class="btn btn-secondary btn-sm">Refresh</button>
+          </div>
+          <div class="table-container">
+            <table>
+              <thead>
+                <tr>
+                  <th>Payout ID</th>
+                  <th>User ID</th>
+                  <th>Amount</th>
+                  <th>Status</th>
+                  <th>Requested Date</th>
+                  <th>Resolve Actions (Simulator)</th>
+                </tr>
+              </thead>
+              <tbody id="payoutsTableBody">
+                <tr><td colspan="6" style="text-align: center; color: var(--text-muted);">Loading payouts...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Ledger Audit Trail Table -->
+        <div class="card">
+          <div class="flex-between">
+            <h2>Audit Ledger Trail</h2>
+            <button onclick="fetchLedger()" class="btn btn-secondary btn-sm">Refresh</button>
+          </div>
+          <div class="table-container">
+            <table>
+              <thead>
+                <tr>
+                  <th>Ledger ID</th>
+                  <th>Event Type</th>
+                  <th>Amount</th>
+                  <th>Reference ID</th>
+                  <th>Timestamp</th>
+                </tr>
+              </thead>
+              <tbody id="ledgerTableBody">
+                <tr><td colspan="5" style="text-align: center; color: var(--text-muted);">Loading ledger...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+      </div>
+
+    </div>
+  </div>
+
+  <!-- Notification Toast -->
+  <div id="toast" class="toast">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+    <span id="toastMessage">Notification message</span>
+  </div>
+
+  <script>
+    const API_URL = '/api';
+    let currentUserId = 'john_doe';
+
+    // Format money helper
+    function formatMoney(amount) {
+      return new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(amount);
+    }
+
+    // Show toast helper
+    function showToast(message, isError = false) {
+      const toast = document.getElementById('toast');
+      const toastMessage = document.getElementById('toastMessage');
+      toastMessage.textContent = message;
+      toast.style.borderLeftColor = isError ? 'var(--accent-rose)' : 'var(--primary)';
+      toast.classList.add('show');
+      setTimeout(() => {
+        toast.classList.remove('show');
+      }, 4000);
+    }
+
+    // Change current simulated user
+    function changeUser(userId) {
+      currentUserId = userId;
+      refreshAll();
+    }
+
+    // Fetch user info
+    async function fetchUser() {
+      try {
+        const res = await fetch(`${API_URL}/users/${currentUserId}`);
+        const data = await res.json();
+        if (res.ok) {
+          document.getElementById('balanceDisplay').textContent = formatMoney(data.withdrawable_balance);
+          document.getElementById('userNameDisplay').textContent = data.name;
+          document.getElementById('userIdDisplay').textContent = data.id;
+          
+          if (data.last_withdrawal_at) {
+            const date = new Date(data.last_withdrawal_at);
+            document.getElementById('lastWithdrawalDisplay').textContent = date.toLocaleString();
+          } else {
+            document.getElementById('lastWithdrawalDisplay').textContent = 'Never';
+          }
+        } else {
+          // If user doesn't exist yet, we will auto create them when a sale is ingested
+          document.getElementById('balanceDisplay').textContent = formatMoney(0);
+          document.getElementById('userNameDisplay').textContent = currentUserId;
+          document.getElementById('userIdDisplay').textContent = currentUserId;
+          document.getElementById('lastWithdrawalDisplay').textContent = 'Never';
+        }
+      } catch (err) {
+        console.error(err);
+      }
+    }
+
+    // Fetch all sales
+    async function fetchSales() {
+      try {
+        const res = await fetch(`${API_URL}/sales`);
+        const data = await res.json();
+        const tbody = document.getElementById('salesTableBody');
+        tbody.innerHTML = '';
+        
+        if (data.length === 0) {
+          tbody.innerHTML = `<tr><td colspan="8" style="text-align: center; color: var(--text-muted);">No sales records in database.</td></tr>`;
+          return;
+        }
+
+        data.forEach(sale => {
+          const tr = document.createElement('tr');
+          const isPending = sale.status === 'pending';
+          
+          tr.innerHTML = `
+            <td><code>${sale.id}</code></td>
+            <td><code>${sale.user_id}</code></td>
+            <td>${sale.brand}</td>
+            <td style="font-weight: 600;">${formatMoney(sale.earning)}</td>
+            <td style="font-variant-numeric: tabular-nums;">${formatMoney(sale.advance_paid)}</td>
+            <td><span class="badge badge-${sale.status}">${sale.status}</span></td>
+            <td>${sale.reconciled ? '✅ Yes' : '❌ No'}</td>
+            <td>
+              ${isPending ? `
+                <div class="actions-row">
+                  <button class="btn btn-emerald btn-sm" onclick="reconcileSale('${sale.id}', 'approved')">Approve</button>
+                  <button class="btn btn-rose btn-sm" onclick="reconcileSale('${sale.id}', 'rejected')">Reject</button>
+                </div>
+              ` : `<span style="color: var(--text-muted); font-size: 0.85rem;">Resolved</span>`}
+            </td>
+          `;
+          tbody.appendChild(tr);
+        });
+      } catch (err) {
+        console.error(err);
+      }
+    }
+
+    // Fetch all payouts
+    async function fetchPayouts() {
+      try {
+        const res = await fetch(`${API_URL}/payouts`);
+        const data = await res.json();
+        const tbody = document.getElementById('payoutsTableBody');
+        tbody.innerHTML = '';
+
+        if (data.length === 0) {
+          tbody.innerHTML = `<tr><td colspan="6" style="text-align: center; color: var(--text-muted);">No withdrawal payouts requested.</td></tr>`;
+          return;
+        }
+
+        data.forEach(payout => {
+          const tr = document.createElement('tr');
+          const isPending = payout.status === 'pending';
+          const date = new Date(payout.created_at);
+
+          tr.innerHTML = `
+            <td><code>${payout.id}</code></td>
+            <td><code>${payout.user_id}</code></td>
+            <td style="font-weight:600;">${formatMoney(payout.amount)}</td>
+            <td><span class="badge badge-${payout.status}">${payout.status}</span></td>
+            <td>${date.toLocaleString()}</td>
+            <td>
+              ${isPending ? `
+                <div class="actions-row">
+                  <button class="btn btn-emerald btn-sm" onclick="updatePayoutStatus('${payout.id}', 'completed')">Complete</button>
+                  <button class="btn btn-rose btn-sm" onclick="updatePayoutStatus('${payout.id}', 'failed')">Fail</button>
+                  <button class="btn btn-secondary btn-sm" onclick="updatePayoutStatus('${payout.id}', 'cancelled')">Cancel</button>
+                </div>
+              ` : `<span style="color: var(--text-muted); font-size: 0.85rem;">Resolved (${payout.status})</span>`}
+            </td>
+          `;
+          tbody.appendChild(tr);
+        });
+      } catch (err) {
+        console.error(err);
+      }
+    }
+
+    // Fetch user ledger history
+    async function fetchLedger() {
+      try {
+        const res = await fetch(`${API_URL}/users/${currentUserId}/ledger`);
+        const data = await res.json();
+        const tbody = document.getElementById('ledgerTableBody');
+        tbody.innerHTML = '';
+
+        if (data.length === 0) {
+          tbody.innerHTML = `<tr><td colspan="5" style="text-align: center; color: var(--text-muted);">No ledger entries for this user.</td></tr>`;
+          return;
+        }
+
+        data.forEach(entry => {
+          const tr = document.createElement('tr');
+          const isPositive = entry.amount >= 0;
+          const amountColor = isPositive ? 'var(--accent-emerald)' : 'var(--accent-rose)';
+          const amountPrefix = isPositive ? '+' : '';
+          const date = new Date(entry.created_at);
+
+          tr.innerHTML = `
+            <td><code>${entry.id}</code></td>
+            <td><span class="badge" style="background-color: #334155; color: white;">${entry.type.replace(/_/g, ' ')}</span></td>
+            <td style="font-weight: 700; color: ${amountColor}; font-variant-numeric: tabular-nums;">
+              ${amountPrefix}${formatMoney(entry.amount)}
+            </td>
+            <td><code>${entry.reference_id || 'N/A'}</code></td>
+            <td>${date.toLocaleString()}</td>
+          `;
+          tbody.appendChild(tr);
+        });
+      } catch (err) {
+        console.error(err);
+      }
+    }
+
+    // 1. Ingest sale submit
+    async function handleIngestSale(e) {
+      e.preventDefault();
+      const brand = document.getElementById('saleBrand').value;
+      const earning = document.getElementById('saleEarning').value;
+
+      try {
+        const res = await fetch(`${API_URL}/sales`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ userId: currentUserId, brand, earning })
+        });
+        const data = await res.json();
+
+        if (res.ok) {
+          showToast(`Sale ingested successfully for ${currentUserId}!`);
+          document.getElementById('saleForm').reset();
+          refreshAll();
+        } else {
+          showToast(`Error: ${data.error}`, true);
+        }
+      } catch (err) {
+        showToast('API request failed.', true);
+      }
+    }
+
+    // 2. Trigger Advance Payout job
+    async function triggerAdvancePayoutJob() {
+      try {
+        const res = await fetch(`${API_URL}/jobs/advance-payouts`, { method: 'POST' });
+        const data = await res.json();
+
+        if (res.ok) {
+          showToast(data.message);
+          refreshAll();
+        } else {
+          showToast(`Error: ${data.error}`, true);
+        }
+      } catch (err) {
+        showToast('API request failed.', true);
+      }
+    }
+
+    // 3. Reconcile sale
+    async function reconcileSale(saleId, status) {
+      try {
+        const res = await fetch(`${API_URL}/sales/reconcile`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify([{ saleId, status }])
+        });
+        const data = await res.json();
+
+        if (res.ok) {
+          const result = data[0];
+          if (result.success) {
+            showToast(`Sale reconciled: ${status.toUpperCase()}! Adjustment: ${formatMoney(result.finalAdjustment)}`);
+          } else {
+            showToast(`Reconciliation failed: ${result.error}`, true);
+          }
+          refreshAll();
+        } else {
+          showToast(`Error: ${data.error}`, true);
+        }
+      } catch (err) {
+        showToast('API request failed.', true);
+      }
+    }
+
+    // 4. Submit Withdrawal Request
+    async function handleWithdrawal(e) {
+      e.preventDefault();
+      const amount = document.getElementById('withdrawAmount').value;
+
+      try {
+        const res = await fetch(`${API_URL}/users/${currentUserId}/withdraw`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ amount })
+        });
+        const data = await res.json();
+
+        if (res.ok) {
+          showToast(`Withdrawal of ${formatMoney(data.amount)} initiated!`);
+          document.getElementById('withdrawalForm').reset();
+          refreshAll();
+        } else {
+          showToast(`Error: ${data.error}`, true);
+        }
+      } catch (err) {
+        showToast('API request failed.', true);
+      }
+    }
+
+    // 5. Update payout status
+    async function updatePayoutStatus(payoutId, status) {
+      try {
+        const res = await fetch(`${API_URL}/payouts/${payoutId}/status`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ status })
+        });
+        const data = await res.json();
+
+        if (res.ok) {
+          if (data.refundApplied) {
+            showToast(`Payout ${status}. Refunded ${formatMoney(data.payout.amount)} back to wallet.`);
+          } else {
+            showToast(`Payout status marked as ${status}.`);
+          }
+          refreshAll();
+        } else {
+          showToast(`Error: ${data.error}`, true);
+        }
+      } catch (err) {
+        showToast('API request failed.', true);
+      }
+    }
+
+    // Refresh all data
+    function refreshAll() {
+      fetchUser();
+      fetchSales();
+      fetchPayouts();
+      fetchLedger();
+    }
+
+    // Initial load
+    window.onload = refreshAll;
+  </script>
+</body>
+</html>
