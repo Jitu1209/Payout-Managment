@@ -5,12 +5,8 @@
       "destination": "/api/index.js"
     },
     {
-      "source": "/styles.css",
-      "destination": "/public/styles.css"
-    },
-    {
       "source": "/(.*)",
-      "destination": "/public/index.html"
+      "destination": "/index.html"
     }
   ]
 }
